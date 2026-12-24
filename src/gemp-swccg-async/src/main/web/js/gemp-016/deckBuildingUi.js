@@ -597,12 +597,13 @@ var GempSwccgDeckBuildingUI = Class.extend({
                         layoutTokens(selectedCardElem);
                     } else if (selectedCardElem.hasClass("packInCollection")) {
                         if (confirm("Would you like to open this pack/box?")) {
-                            this.comm.openPack(this.getCollectionType(), selectedCardElem.data("card").blueprintId, function () {
-                                that.cardFilter.getCollection();
-                            }, {
-                                "404":function () {
+                            this.comm.openPack(this.getCollectionType(), selectedCardElem.data("card").blueprintId, function (xml) {
+                                PackOpener.show(xml, function () {
+                                    that.cardFilter.getCollection();
+                            });
+                            }, { "404": function () { 
                                     alert("You have no pack of this type in your collection.");
-                                }
+                                } 
                             });
                         }
                     } else if (selectedCardElem.hasClass("cardToSelect")) {
