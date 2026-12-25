@@ -1,6 +1,18 @@
 var PackOpener = {
     lastCards: null,
 
+    backs: {
+        LIGHT: "https://res.starwarsccg.org/gemp/lightcardback.png",
+        DARK: "https://res.starwarsccg.org/gemp/darkcardback.png"
+    },
+
+    backUrl: function (c) {
+        var s = (c.side || "").toUpperCase();
+        if (s.indexOf("LIGHT") >= 0) return this.backs.LIGHT;
+        if (s.indexOf("DARK") >= 0) return this.backs.DARK;
+        return null;
+    },
+
     parse: function (xml) {
         var cards = [];
         var nodes = xml.documentElement.getElementsByTagName("card");
@@ -48,11 +60,16 @@ var PackOpener = {
             ".poPack.torn{animation:none;transition:transform .35s .3s,opacity .35s .3s;transform:scale(1.25);opacity:0}" +
             ".poPack.torn .poTop{transform:translate(60px,-120px) rotate(35deg);opacity:0}" +
             "@keyframes poFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}" +
-            ".poCard{position:absolute;width:min(70vw,320px);max-height:78vh;aspect-ratio:5/7;cursor:pointer;" +
+            ".poCard{position:absolute;width:min(64vw,310px,55vh);aspect-ratio:5/7;cursor:pointer;" +
             "transform-style:preserve-3d;transition:transform .5s,opacity .4s}" +
-            ".poCard.horiz{aspect-ratio:7/5;width:min(88vw,460px)}" +
-            ".poCard.flipped{transform:rotateY(180deg)}" +
             ".poCard.gone{transform:translateX(-140vw) rotate(-18deg);opacity:0}" +
+            ".poRot,.poInner{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}" +
+            ".poRot{transition:transform .5s ease .45s}" +
+            ".poRot.rotated{transform:rotate(-90deg)}" +
+            ".poInner{transition:transform .5s}" +
+            ".poInner.flipped{transform:rotateY(180deg)}" +
+            ".poFace img.poLand{position:absolute;left:50%;top:50%;width:140%;height:71.43%;max-width:none;" +
+            "transform:translate(-50%,-50%) rotate(90deg)}" +
             ".poFace,.poBack{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden}" +
             ".poBack{background:repeating-linear-gradient(45deg,#1b2b55,#1b2b55 12px,#24386e 12px,#24386e 24px);" +
             "border:3px solid #c9a227;box-shadow:0 8px 30px rgba(0,0,0,.7)}" +
@@ -65,6 +82,16 @@ var PackOpener = {
             "#poGrid .poThumb.horiz{width:calc(48% - 8px) !important;max-width:210px}" +
             "#poGrid .poThumb img{width:100%;height:auto;display:block;border-radius:5px}" +
             ".poThumb .actionArea{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}" +
+            ".poPack.poPackImg{background:none;box-shadow:none;aspect-ratio:auto;width:auto;display:inline-block;" +
+            "filter:drop-shadow(0 0 30px rgba(255,220,100,.4))}" +
+            ".poPackImg img{display:block;height:min(68vh,520px);width:auto;max-width:86vw}" +
+            ".poPackImg .poBodyImg{clip-path:inset(10% 0 0 0)}" +
+            ".poPackImg .poTopImg{position:absolute;left:0;top:0;clip-path:inset(0 0 90% 0);" +
+            "transition:transform .45s ease-in,opacity .45s}" +
+            ".poPackImg.torn .poTopImg{transform:translate(60px,-120px) rotate(35deg);opacity:0}" +
+            "#packStage{min-height:0;overflow:hidden}" +
+            "#poGrid{min-height:0;width:100%;box-sizing:border-box;align-content:flex-start;padding-bottom:90px}" +
+            ".poDone{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;box-shadow:0 0 20px #000}" +
             ".poDone{padding:12px 36px;margin:12px;background:#c9a227;color:#000;border:0;border-radius:8px;" +
             "font-size:18px;font-weight:bold;cursor:pointer}";
         var s = document.createElement("style");
@@ -73,10 +100,10 @@ var PackOpener = {
         document.head.appendChild(s);
     },
 
-    show: function (xml, onClose) {
+    show: function (xml, onClose, packId, opts) {
         var self = this;
         if (document.getElementById("packOverlay")) return;
-        var cards = this.parse(xml);
+        var cards = (opts && opts.cards) ? opts.cards : this.parse(xml);
         this.lastCards = cards;
         console.table(cards);
 
@@ -130,6 +157,7 @@ var PackOpener = {
         }
 
         var index = 0;
+        var flipTimer = null;
         var FLIP_DELAY = 600;
          /* adjust FLIP_DELAY for a faster or slower auto flip time on card reveal */
         var current = null;
@@ -160,31 +188,59 @@ var PackOpener = {
         }
 
         function makeCard(c) {
+            var horiz = c.horizontal === "true";
+
             var el = document.createElement("div");
-            el.className = "poCard" + (c.horizontal === "true" ? " horiz" : "");
+            el.className = "poCard";
+            var rot = document.createElement("div");
+            rot.className = "poRot";
+            var inner = document.createElement("div");
+            inner.className = "poInner";
+
             var back = document.createElement("div");
             back.className = "poBack";
+            var backUrl = self.backUrl(c);
+            if (backUrl) {
+                var probe = new Image();
+                probe.onload = function () {
+                    back.style.backgroundImage = "url('" + backUrl + "')";
+                    back.style.backgroundSize = "100% 100%";
+                    back.style.backgroundPosition = "center";
+                    back.style.backgroundRepeat = "no-repeat";
+                    back.style.border = "none";
+                };
+                probe.src = backUrl;
+            }
+
             var face = document.createElement("div");
             face.className = "poFace";
             var img = document.createElement("img");
             img.src = self.imageUrl(c);
             img.alt = c.blueprintId;
+            if (horiz) img.className = "poLand";
             face.appendChild(img);
-            el.appendChild(back);
-            el.appendChild(face);
+
+            inner.appendChild(back);
+            inner.appendChild(face);
+            rot.appendChild(inner);
+            el.appendChild(rot);
             return el;
         }
 
         function nextCard() {
             if (index >= cards.length) { showSummary(); return; }
-            var el = makeCard(cards[index]);
+            var c = cards[index];
+            var el = makeCard(c);
             stage.appendChild(el);
             var flipped = false;
 
             function flip() {
                 if (flipped) return;
                 flipped = true;
-                el.classList.add("flipped");
+                el.querySelector(".poInner").classList.add("flipped");
+                if (c.horizontal === "true") {
+                    el.querySelector(".poRot").classList.add("rotated");
+                }
             }
 
             flipTimer = setTimeout(flip, FLIP_DELAY);
@@ -218,15 +274,168 @@ var PackOpener = {
         }
 
         var pack = document.createElement("div");
-        pack.className = "poPack";
-        pack.innerHTML = "<div class='poTop'></div>TAP TO<br>TEAR OPEN";
+        var packUrl = (typeof packBlueprints !== "undefined" && packId) ? packBlueprints[packId] : null;
+        console.log("pack:", packId, packUrl);
+
+        function useFallbackPack() {
+            pack.className = "poPack";
+            pack.innerHTML = "<div class='poTop'></div>TAP TO<br>TEAR OPEN";
+        }
+
+        if (packUrl) {
+            pack.className = "poPack poPackImg";
+            var bodyImg = new Image();
+            bodyImg.className = "poBodyImg";
+            bodyImg.onerror = useFallbackPack;
+            bodyImg.src = packUrl;
+            var topImg = new Image();
+            topImg.className = "poTopImg";
+            topImg.src = packUrl;
+            pack.appendChild(bodyImg);
+            pack.appendChild(topImg);
+        } else {
+            useFallbackPack();
+        }
         pack.addEventListener("click", function () {
             if (pack.classList.contains("torn")) return;
             pack.classList.add("torn");
             setTimeout(startCards, 650);
         });
-        stage.appendChild(pack);
-        stage.appendChild(hint("Tap the pack to open it"));
-        stage.appendChild(button("Skip", "poBtn", showSummary));
-    }
+        
+        if (opts && opts.summaryOnly) {
+            showSummary();
+        } else {
+            stage.appendChild(pack);
+            stage.appendChild(hint("Tap the pack to open it"));
+            stage.appendChild(button("Skip", "poBtn", showSummary));
+        }
+    },
+
+    choose: function (opts) {
+        var self = this;
+        if (document.getElementById("poPicker")) return;
+
+        if (!document.getElementById("poPickCss")) {
+            var s = document.createElement("style");
+            s.id = "poPickCss";
+            s.appendChild(document.createTextNode(
+                "#poPicker{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99998;" +
+                "background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-family:sans-serif}" +
+                ".poBox{background:#141c2e;border:2px solid #c9a227;border-radius:12px;padding:18px 22px;" +
+                "color:#fff;text-align:center;min-width:270px;max-width:90vw}" +
+                ".poBox img{height:150px;display:block;margin:0 auto 8px}" +
+                ".poRow{margin:12px 0;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}" +
+                ".poQty{width:70px;font-size:18px;text-align:center}" +
+                ".poBtn2{padding:9px 16px;background:#c9a227;color:#000;border:0;border-radius:6px;" +
+                "font-size:15px;font-weight:bold;cursor:pointer}" +
+                ".poBtn2.alt{background:#2a3a63;color:#fff}" +
+                "#poStatus{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;" +
+                "background:#000;color:#fff;border:2px solid #c9a227;border-radius:10px;padding:18px 28px;font-size:18px}"
+            ));
+            document.head.appendChild(s);
+        }
+
+        var owned = Math.max(1, parseInt(opts.owned) || 1);
+
+        function mk(tag, cls, text) {
+            var e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text) e.textContent = text;
+            return e;
+        }
+
+        var picker = mk("div");
+        picker.id = "poPicker";
+        var box = mk("div", "poBox");
+        picker.appendChild(box);
+
+        var url = (typeof packBlueprints !== "undefined") ? packBlueprints[opts.packId] : null;
+        if (url) { var im = new Image(); im.src = url; box.appendChild(im); }
+        box.appendChild(mk("div", "", opts.packId));
+        box.appendChild(mk("div", "", "You own " + owned));
+
+        var row1 = mk("div", "poRow");
+        var ripBtn = mk("button", "poBtn2", "Rip one pack");
+        row1.appendChild(ripBtn);
+        box.appendChild(row1);
+
+        var row2 = mk("div", "poRow");
+        var qty = mk("input", "poQty");
+        qty.type = "number";
+        qty.min = 1;
+        qty.max = owned;
+        qty.value = Math.min(owned, 5);
+        var maxBtn = mk("button", "poBtn2 alt", "Max");
+        var batchBtn = mk("button", "poBtn2", "Open to summary");
+        row2.appendChild(qty);
+        row2.appendChild(maxBtn);
+        row2.appendChild(batchBtn);
+        box.appendChild(row2);
+
+        var cancel = mk("button", "poBtn2 alt", "Cancel");
+        box.appendChild(cancel);
+
+        ["click", "mousedown", "mouseup", "contextmenu"].forEach(function (ev) {
+            picker.addEventListener(ev, function (e) { e.stopPropagation(); });
+        });
+
+        function close() {
+            document.removeEventListener("keydown", onKey, true);
+            if (picker.parentNode) picker.parentNode.removeChild(picker);
+        }
+        function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); close(); } }
+        document.addEventListener("keydown", onKey, true);
+
+        cancel.addEventListener("click", close);
+        maxBtn.addEventListener("click", function () { qty.value = owned; });
+
+        ripBtn.addEventListener("click", function () {
+            close();
+            opts.openOne(function (xml) {
+                opts.refresh();
+                self.show(xml, function () { }, opts.packId);
+            }, function () {
+                alert("You have no pack of this type in your collection.");
+                opts.refresh();
+            });
+        });
+
+        batchBtn.addEventListener("click", function () {
+            var n = Math.max(1, Math.min(owned, parseInt(qty.value) || 1));
+            close();
+            self.runBatch(opts, n);
+        });
+
+        document.body.appendChild(picker);
+    },
+
+    runBatch: function (opts, total) {
+        var self = this;
+        var all = [];
+        var done = 0;
+        var status = document.createElement("div");
+        status.id = "poStatus";
+        document.body.appendChild(status);
+
+        function finish() {
+            if (status.parentNode) status.parentNode.removeChild(status);
+            opts.refresh();
+            if (all.length) {
+                self.show(null, function () { }, opts.packId, { cards: all, summaryOnly: true });
+            } else {
+                alert("No packs could be opened.");
+            }
+        }
+
+        function step() {
+            if (done >= total) { finish(); return; }
+            status.textContent = "Opening pack " + (done + 1) + " of " + total + "...";
+            opts.openOne(function (xml) {
+                all = all.concat(self.parse(xml));
+                done++;
+                step();
+            }, finish);
+        }
+        step();
+    },
 };

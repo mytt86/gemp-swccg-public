@@ -43,15 +43,20 @@ var GempSwccgCommunication = Class.extend({
         });
     },
 
-    deliveryCheck:function (callback) {
+    deliveryCheck: function (callback) {
         var that = this;
         return function (xml, status, request) {
             var delivery = request.getResponseHeader("Delivery-Service-Package");
-            if (delivery == "true" && window.deliveryService != null)
-                that.getDelivery(window.deliveryService);
+            if (delivery == "true" && window.deliveryService != null) {
+                if (window.suppressDeliveryUntil && Date.now() < window.suppressDeliveryUntil) {
+                    that.getDelivery(function () { });
+                } else {
+                    that.getDelivery(window.deliveryService);
+                }
+            }
             callback(xml);
         };
-    },
+    },    
     
     deliveryCheckStatus:function (callback) {
         var that = this;

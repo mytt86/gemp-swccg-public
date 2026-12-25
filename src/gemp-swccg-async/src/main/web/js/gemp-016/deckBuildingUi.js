@@ -596,16 +596,20 @@ var GempSwccgDeckBuildingUI = Class.extend({
                         cardData.tokens = {count:(parseInt(cardData.tokens["count"]) - 1)};
                         layoutTokens(selectedCardElem);
                     } else if (selectedCardElem.hasClass("packInCollection")) {
-                        if (confirm("Would you like to open this pack/box?")) {
-                            this.comm.openPack(this.getCollectionType(), selectedCardElem.data("card").blueprintId, function (xml) {
-                                PackOpener.show(xml, function () {
-                                    that.cardFilter.getCollection();
-                            });
-                            }, { "404": function () { 
-                                    alert("You have no pack of this type in your collection.");
-                                } 
-                            });
-                        }
+                        var packData = selectedCardElem.data("card");
+                        var packId = packData.blueprintId;
+                        var owned = (packData.tokens && packData.tokens.count) ? parseInt(packData.tokens.count) : 1;
+                        PackOpener.choose({
+                            packId: packId,
+                            owned: owned,
+                            openOne: function (ok, fail) {
+                                window.suppressDeliveryUntil = Date.now() + 10000;
+                                /** suppression window set above....if missing other notices during pack open, consider shortening this timer (10 seconds now) */
+                                that.comm.openPack(that.getCollectionType(), packId, ok,
+                                    { "404": fail, "400": fail, "500": fail });
+                            },
+                            refresh: function () { that.cardFilter.getCollection(); }
+                        });
                     } else if (selectedCardElem.hasClass("cardToSelect")) {
                         this.comm.openSelectionPack(this.getCollectionType(), this.packSelectionId, selectedCardElem.data("card").blueprintId, function () {
                             that.cardFilter.getCollection();
