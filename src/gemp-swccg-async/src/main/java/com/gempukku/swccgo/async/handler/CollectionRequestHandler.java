@@ -7,6 +7,7 @@ import com.gempukku.swccgo.cards.packs.SetRarity;
 import com.gempukku.swccgo.collection.CollectionsManager;
 import com.gempukku.swccgo.common.CardCounts;
 import com.gempukku.swccgo.common.ExpansionSet;
+import com.gempukku.swccgo.common.Rarity;
 import com.gempukku.swccgo.common.Side;
 import com.gempukku.swccgo.db.vo.CollectionType;
 import com.gempukku.swccgo.db.vo.League;
@@ -188,6 +189,7 @@ public class CollectionRequestHandler extends SwccgoServerRequestHandler impleme
                     appendCardHorizontal(card, blueprint);
                     appendCardTestingText(card, blueprint);
                     appendCardBackSideTestingText(card, _library.getSwccgoCardBlueprintBack(blueprintId));
+                    appendCardRarity(card, blueprintId);
                     collectionElem.appendChild(card);
                 } else {
                     Element pack = doc.createElement("pack");
@@ -273,6 +275,19 @@ public class CollectionRequestHandler extends SwccgoServerRequestHandler impleme
                 card.setAttribute("backSideTestingText", GameUtils.convertTestingText(testingText));
             }
         }
+    }  
+
+    private void appendCardRarity(Element card, String blueprintId) {
+        String baseId = _library.stripBlueprintModifiers(blueprintId);
+        int underscore = baseId.indexOf('_');
+        if (underscore < 0)
+            return;
+        SetRarity setRarity = _rarities.get(baseId.substring(0, underscore));
+        if (setRarity == null)
+            return;
+        Rarity rarity = setRarity.getCardRarity(baseId);
+        if (rarity != null)
+            card.setAttribute("rarity", rarity.toString());
     }
 
     public void playerCollectionStats(HttpRequest request, String playerId, ResponseWriter responseWriter) throws Exception {

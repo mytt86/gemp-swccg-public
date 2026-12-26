@@ -25,7 +25,8 @@ var PackOpener = {
                     side: n.getAttribute("side"),
                     horizontal: n.getAttribute("horizontal"),
                     testingText: n.getAttribute("testingText"),
-                    backSideTestingText: n.getAttribute("backSideTestingText")
+                    backSideTestingText: n.getAttribute("backSideTestingText"),
+                    rarity: n.getAttribute("rarity")
                 });
             }
         }
@@ -91,6 +92,17 @@ var PackOpener = {
             ".poPackImg.torn .poTopImg{transform:translate(60px,-120px) rotate(35deg);opacity:0}" +
             "#packStage{min-height:0;overflow:hidden}" +
             "#poGrid{min-height:0;width:100%;box-sizing:border-box;align-content:flex-start;padding-bottom:90px}" +
+            "#poHeader{flex:0 0 auto;width:100%;text-align:center;padding:14px 10px 0;font-size:18px;box-sizing:border-box}" +
+            "#poGrid{padding-top:8px}" +
+            ".poSortBtn{margin:8px 4px 0;padding:5px 12px;background:#2a3a63;color:#fff;border:1px solid #666;" +
+            "border-radius:6px;cursor:pointer;font-size:13px}" +
+            ".poSortBtn.on{background:#c9a227;color:#000}" +
+            ".poCount{position:absolute;right:4px;top:4px;z-index:2;background:#c9a227;color:#000;font-weight:bold;" +
+            "border-radius:12px;padding:1px 8px;font-size:14px;pointer-events:none}" +
+            ".poCard{perspective:900px;touch-action:none}" +
+            ".poTilt{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d}" +
+            ".poGlare{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;" +
+            "opacity:0;transition:opacity .25s;border-radius:10px}" +
             ".poDone{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;box-shadow:0 0 20px #000}" +
             ".poDone{padding:12px 36px;margin:12px;background:#c9a227;color:#000;border:0;border-radius:8px;" +
             "font-size:18px;font-weight:bold;cursor:pointer}";
@@ -104,6 +116,7 @@ var PackOpener = {
         var self = this;
         if (document.getElementById("packOverlay")) return;
         var cards = (opts && opts.cards) ? opts.cards : this.parse(xml);
+        var queue = this.sortByRarity(cards);
         this.lastCards = cards;
         console.table(cards);
 
@@ -165,24 +178,90 @@ var PackOpener = {
         function showSummary() {
             clearTimeout(flipTimer);
             stage.innerHTML = "";
+            stage.style.flexDirection = "column";
+
+            var merged = [];
+            var seen = {};
+            cards.forEach(function (c) {
+                var k = c.blueprintId;
+                if (seen[k] === undefined) {
+                    seen[k] = merged.length;
+                    merged.push({ card: c, count: 1 });
+                } else {
+                    merged[seen[k]].count++;
+                }
+            });
+
+            var packsOpened = (opts && opts.packsOpened) ? opts.packsOpened : 1;
+
+            var header = document.createElement("div");
+            header.id = "poHeader";
+            var title = document.createElement("div");
+            title.textContent = packsOpened + (packsOpened === 1 ? " pack" : " packs") +
+                " opened \u00b7 " + cards.length + " cards (" + merged.length + " unique)";
+            header.appendChild(title);
+
             var grid = document.createElement("div");
             grid.id = "poGrid";
 
-            cards.forEach(function (c) {
-                var cardObj = self.cardObj(c);
-                var wrap = document.createElement("div");
-                wrap.className = "card poThumb" + (c.horizontal === "true" ? " horiz" : "");
-                var img = document.createElement("img");
-                img.src = cardObj.imageUrl;
-                var area = document.createElement("div");
-                area.className = "actionArea";
-                wrap.appendChild(img);
-                wrap.appendChild(area);
-                $(wrap).data("card", cardObj);
-                grid.appendChild(wrap);
-            });
+            function sideRank(c) {
+                var s = (c.side || "").toUpperCase();
+                return s.indexOf("LIGHT") >= 0 ? 0 : (s.indexOf("DARK") >= 0 ? 1 : 2);
+            }
 
-            stage.style.flexDirection = "column";
+            function renderGrid(mode) {
+                grid.innerHTML = "";
+                grid.scrollTop = 0;
+                var list = merged.map(function (m, i) { return { m: m, i: i }; });
+                if (mode === "side") {
+                    list.sort(function (a, b) {
+                        return (sideRank(a.m.card) - sideRank(b.m.card)) || (a.i - b.i);
+                    });
+                }
+                list.forEach(function (entry) {
+                    var m = entry.m;
+                    var cardObj = self.cardObj(m.card);
+                    var wrap = document.createElement("div");
+                    wrap.className = "card poThumb" + (m.card.horizontal === "true" ? " horiz" : "");
+                    var img = document.createElement("img");
+                    img.loading = "lazy";
+                    img.src = cardObj.imageUrl;
+                    var area = document.createElement("div");
+                    area.className = "actionArea";
+                    wrap.appendChild(img);
+                    wrap.appendChild(area);
+                    if (m.count > 1) {
+                        var badge = document.createElement("div");
+                        badge.className = "poCount";
+                        badge.textContent = "\u00d7" + m.count;
+                        wrap.appendChild(badge);
+                    }
+                    $(wrap).data("card", cardObj);
+                    grid.appendChild(wrap);
+                });
+            }
+
+            var orderBtn = document.createElement("button");
+            var sideBtn = document.createElement("button");
+            orderBtn.className = "poSortBtn on";
+            sideBtn.className = "poSortBtn";
+            orderBtn.textContent = "Opened order";
+            sideBtn.textContent = "By side";
+            orderBtn.addEventListener("click", function () {
+                orderBtn.className = "poSortBtn on";
+                sideBtn.className = "poSortBtn";
+                renderGrid("order");
+            });
+            sideBtn.addEventListener("click", function () {
+                sideBtn.className = "poSortBtn on";
+                orderBtn.className = "poSortBtn";
+                renderGrid("side");
+            });
+            header.appendChild(orderBtn);
+            header.appendChild(sideBtn);
+
+            renderGrid("order");
+            stage.appendChild(header);
             stage.appendChild(grid);
             stage.appendChild(button("Done", "poDone", close));
         }
@@ -219,17 +298,23 @@ var PackOpener = {
             img.alt = c.blueprintId;
             if (horiz) img.className = "poLand";
             face.appendChild(img);
-
+            var glare = document.createElement("div");
+            glare.className = "poGlare";
+            face.appendChild(glare);
             inner.appendChild(back);
             inner.appendChild(face);
+            var tilt = document.createElement("div");
+            tilt.className = "poTilt";
             rot.appendChild(inner);
-            el.appendChild(rot);
+            tilt.appendChild(rot);
+            el.appendChild(tilt);
             return el;
         }
 
         function nextCard() {
-            if (index >= cards.length) { showSummary(); return; }
-            var c = cards[index];
+            if (index >= queue.length) { showSummary(); return; }
+            var c = queue[index];
+            var horiz = c.horizontal === "true";
             var el = makeCard(c);
             stage.appendChild(el);
             var flipped = false;
@@ -238,19 +323,20 @@ var PackOpener = {
                 if (flipped) return;
                 flipped = true;
                 el.querySelector(".poInner").classList.add("flipped");
-                if (c.horizontal === "true") {
-                    el.querySelector(".poRot").classList.add("rotated");
-                }
+                if (horiz) el.querySelector(".poRot").classList.add("rotated");
             }
 
             flipTimer = setTimeout(flip, FLIP_DELAY);
+            self.attachTilt(el, horiz, function () { return flipped; });
 
             el.addEventListener("click", function () {
+                if (el._moved) { el._moved = false; return; }
                 if (!flipped) {
                     clearTimeout(flipTimer);
                     flip();
                     return;
                 }
+                if (el._tiltReset) el._tiltReset();
                 el.classList.add("gone");
                 index++;
                 setTimeout(function () {
@@ -258,7 +344,7 @@ var PackOpener = {
                 }, 450);
                 nextCard();
             });
-            counter.textContent = (index + 1) + " / " + cards.length;
+            counter.textContent = (index + 1) + " / " + queue.length
         }
 
         var counter = hint("");
@@ -268,7 +354,7 @@ var PackOpener = {
         function startCards() {
             stage.innerHTML = "";
             stage.appendChild(counter);
-            stage.appendChild(hint("Tap to flip, tap again for next"));
+            stage.appendChild(hint("Tap for next card \u00b7 hover or drag to tilt"));
             stage.appendChild(button("Skip", "poBtn", showSummary));
             nextCard();
         }
@@ -309,6 +395,72 @@ var PackOpener = {
             stage.appendChild(hint("Tap the pack to open it"));
             stage.appendChild(button("Skip", "poBtn", showSummary));
         }
+    },
+
+    attachTilt: function (el, horiz, isActive) {
+        var tilt = el.querySelector(".poTilt");
+        var glare = el.querySelector(".poGlare");
+        var MAX = 9;
+        /** adjust MAX to set tilt aggressiveness */
+        var pressed = false;
+        var startX = 0, startY = 0;
+        el._moved = false;
+
+        function apply(e) {
+            var r = el.getBoundingClientRect();
+            var w = horiz ? r.height : r.width;
+            var h = horiz ? r.width : r.height;
+            var nx = (e.clientX - (r.left + r.width / 2)) / (w / 2);
+            var ny = (e.clientY - (r.top + r.height / 2)) / (h / 2);
+            nx = Math.max(-1, Math.min(1, nx));
+            ny = Math.max(-1, Math.min(1, ny));
+
+            tilt.style.transition = "transform .08s linear";
+            tilt.style.transform = "rotateX(" + (ny * MAX) + "deg) rotateY(" + (-nx * MAX) + "deg)";
+            /* switch the signs of X and Y above to push/pull tilt effect - -ny = push*/
+
+            var u = horiz ? (1 - ny) / 2 : (nx + 1) / 2;
+            var v = horiz ? (nx + 1) / 2 : (ny + 1) / 2;
+            glare.style.background = "radial-gradient(circle at " + (u * 100) + "% " + (v * 100) +
+                "%, rgba(255,255,255,.15), rgba(255,255,255,0) 55%)";
+                /* adjust glare brightness (default .38) and spotlight size (defaulr 55%) above */
+                /* and/or can also adjust glare opacity below */
+            glare.style.opacity = .5;
+        }
+
+        function reset() {
+            tilt.style.transition = "transform .4s ease-out";
+            tilt.style.transform = "";
+            glare.style.opacity = 0;
+        }
+        el._tiltReset = reset;
+
+        el.addEventListener("pointerdown", function (e) {
+            if (!isActive()) return;
+            pressed = true;
+            el._moved = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            if (e.pointerType !== "mouse" && el.setPointerCapture) el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener("pointermove", function (e) {
+            if (!isActive()) return;
+            if (pressed && Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 8) {
+                el._moved = true;
+            }
+            if (e.pointerType === "mouse" || pressed) apply(e);
+        });
+
+        function release(e) {
+            pressed = false;
+            if (e.pointerType !== "mouse") reset();
+        }
+        el.addEventListener("pointerup", release);
+        el.addEventListener("pointercancel", release);
+        el.addEventListener("pointerleave", function (e) {
+            if (e.pointerType === "mouse") reset();
+        });
     },
 
     choose: function (opts) {
@@ -421,7 +573,7 @@ var PackOpener = {
             if (status.parentNode) status.parentNode.removeChild(status);
             opts.refresh();
             if (all.length) {
-                self.show(null, function () { }, opts.packId, { cards: all, summaryOnly: true });
+                self.show(null, function () {}, opts.packId, {cards: all, summaryOnly: true, packsOpened: done});
             } else {
                 alert("No packs could be opened.");
             }
@@ -437,5 +589,25 @@ var PackOpener = {
             }, finish);
         }
         step();
+    },
+
+    rarityRank: {
+        V: 0, C3: 2, C2: 3, C: 4, C1: 5, U2: 6, U: 7, U1: 8, F: 1,
+        R2: 9, R: 10, R1: 11, PV: 12, PM: 13, XR: 14, UR: 15
+    },
+        /* rarity levels matched to Rarity.java...except Fixed moved from 8 to 1*/
+
+    sortByRarity: function (cards) {
+        var self = this;
+        if (!cards.some(function (c) { return c.rarity; })) return cards.slice();
+        return cards.map(function (c, i) { return { c: c, i: i }; })
+            .sort(function (a, b) {
+                var ra = self.rarityRank[a.c.rarity];
+                var rb = self.rarityRank[b.c.rarity];
+                if (ra === undefined) ra = -1;
+                if (rb === undefined) rb = -1;
+                return (ra - rb) || (a.i - b.i);
+            })
+            .map(function (x) { return x.c; });
     },
 };
