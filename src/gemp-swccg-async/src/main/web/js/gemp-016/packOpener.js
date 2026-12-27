@@ -13,6 +13,15 @@ var PackOpener = {
         return null;
     },
 
+    decorate: function (b) {
+        b.classList.add("ui-state-default", "ui-corner-all");
+        b.addEventListener("pointerenter", function (e) {
+            if (e.pointerType === "mouse") b.classList.add("ui-state-hover");
+        });
+        b.addEventListener("pointerleave", function () { b.classList.remove("ui-state-hover"); });
+        return b;
+    },
+
     parse: function (xml) {
         var cards = [];
         var nodes = xml.documentElement.getElementsByTagName("card");
@@ -45,13 +54,12 @@ var PackOpener = {
         if (document.getElementById("packOpenerCss")) return;
         var css =
             "#packOverlay{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99999;" +
-            "background:radial-gradient(ellipse at center,#14203a 0%,#000 75%);" +
+            "background:#000000 url('css/dark-hive/images/ui-bg_loop_25_000000_21x21.png') 50% 50% repeat;" +
             "display:flex;flex-direction:column;align-items:center;justify-content:center;" +
             "user-select:none;-webkit-user-select:none;touch-action:manipulation;font-family:sans-serif;color:#fff}" +
             "#packStage{position:relative;width:100%;flex:1;display:flex;align-items:center;justify-content:center;perspective:1200px}" +
             ".poHint{position:absolute;bottom:18px;width:100%;text-align:center;opacity:.7;font-size:15px;pointer-events:none}" +
-            ".poBtn{position:absolute;top:12px;right:12px;padding:8px 14px;background:#222;color:#fff;" +
-            "border:1px solid #666;border-radius:6px;font-size:14px;cursor:pointer;z-index:2}" +
+            ".poBtn{position:absolute;top:12px;right:12px;padding:8px 14px;font-size:14px;cursor:pointer;z-index:2}" +
             ".poPack{position:relative;width:min(55vw,260px);aspect-ratio:2/3;border-radius:8px;cursor:pointer;" +
             "background:linear-gradient(135deg,#c9a227,#fff2a8 40%,#8a6d10 70%,#e6c84a);" +
             "box-shadow:0 0 40px rgba(255,220,100,.35);display:flex;align-items:center;justify-content:center;" +
@@ -94,9 +102,7 @@ var PackOpener = {
             "#poGrid{min-height:0;width:100%;box-sizing:border-box;align-content:flex-start;padding-bottom:90px}" +
             "#poHeader{flex:0 0 auto;width:100%;text-align:center;padding:14px 10px 0;font-size:18px;box-sizing:border-box}" +
             "#poGrid{padding-top:8px}" +
-            ".poSortBtn{margin:8px 4px 0;padding:5px 12px;background:#2a3a63;color:#fff;border:1px solid #666;" +
-            "border-radius:6px;cursor:pointer;font-size:13px}" +
-            ".poSortBtn.on{background:#c9a227;color:#000}" +
+            ".poSortBtn{margin:8px 4px 0;padding:5px 12px;cursor:pointer;font-size:13px}" +
             ".poCount{position:absolute;right:4px;top:4px;z-index:2;background:#c9a227;color:#000;font-weight:bold;" +
             "border-radius:12px;padding:1px 8px;font-size:14px;pointer-events:none}" +
             ".poCard{perspective:900px;touch-action:none}" +
@@ -104,8 +110,7 @@ var PackOpener = {
             ".poGlare{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;" +
             "opacity:0;transition:opacity .25s;border-radius:10px}" +
             ".poDone{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;box-shadow:0 0 20px #000}" +
-            ".poDone{padding:12px 36px;margin:12px;background:#c9a227;color:#000;border:0;border-radius:8px;" +
-            "font-size:18px;font-weight:bold;cursor:pointer}";
+            ".poDone{padding:12px 36px;margin:12px;font-size:18px;cursor:pointer}";
         var s = document.createElement("style");
         s.id = "packOpenerCss";
         s.appendChild(document.createTextNode(css));
@@ -160,7 +165,7 @@ var PackOpener = {
             b.className = cls;
             b.textContent = text;
             b.addEventListener("click", fn);
-            return b;
+            return self.decorate(b);
         }
         function hint(text) {
             var h = document.createElement("div");
@@ -243,18 +248,21 @@ var PackOpener = {
 
             var orderBtn = document.createElement("button");
             var sideBtn = document.createElement("button");
-            orderBtn.className = "poSortBtn on";
-            sideBtn.className = "poSortBtn";
+            self.decorate(orderBtn); self.decorate(sideBtn);
+            function setOn(btn, on) {
+                btn.classList.toggle("on", on);
+                btn.classList.toggle("ui-state-active", on);
+            }
+            setOn(orderBtn, true);
+            setOn(sideBtn, false);
             orderBtn.textContent = "Opened order";
             sideBtn.textContent = "By side";
             orderBtn.addEventListener("click", function () {
-                orderBtn.className = "poSortBtn on";
-                sideBtn.className = "poSortBtn";
+                setOn(orderBtn, true);  setOn(sideBtn, false);
                 renderGrid("order");
             });
             sideBtn.addEventListener("click", function () {
-                sideBtn.className = "poSortBtn on";
-                orderBtn.className = "poSortBtn";
+                setOn(orderBtn, false); setOn(sideBtn, true);
                 renderGrid("side");
             });
             header.appendChild(orderBtn);
@@ -425,7 +433,7 @@ var PackOpener = {
                 "%, rgba(255,255,255,.15), rgba(255,255,255,0) 55%)";
                 /* adjust glare brightness (default .38) and spotlight size (defaulr 55%) above */
                 /* and/or can also adjust glare opacity below */
-            glare.style.opacity = .5;
+            glare.style.opacity = .8;
         }
 
         function reset() {
@@ -473,14 +481,13 @@ var PackOpener = {
             s.appendChild(document.createTextNode(
                 "#poPicker{position:fixed;left:0;top:0;width:100%;height:100%;z-index:99998;" +
                 "background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-family:sans-serif}" +
-                ".poBox{background:#141c2e;border:2px solid #c9a227;border-radius:12px;padding:18px 22px;" +
+                ".poBox{background:#000000 url('css/dark-hive/images/ui-bg_loop_25_000000_21x21.png') 50% 50% repeat;" + 
+                "border:2px solid #c9a227;border-radius:12px;padding:18px 22px;" +
                 "color:#fff;text-align:center;min-width:270px;max-width:90vw}" +
                 ".poBox img{height:150px;display:block;margin:0 auto 8px}" +
                 ".poRow{margin:12px 0;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}" +
                 ".poQty{width:70px;font-size:18px;text-align:center}" +
-                ".poBtn2{padding:9px 16px;background:#c9a227;color:#000;border:0;border-radius:6px;" +
-                "font-size:15px;font-weight:bold;cursor:pointer}" +
-                ".poBtn2.alt{background:#2a3a63;color:#fff}" +
+                ".poBtn2{padding:9px 16px;font-size:15px;cursor:pointer}" +
                 "#poStatus{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;" +
                 "background:#000;color:#fff;border:2px solid #c9a227;border-radius:10px;padding:18px 28px;font-size:18px}"
             ));
@@ -488,6 +495,7 @@ var PackOpener = {
         }
 
         var owned = Math.max(1, parseInt(opts.owned) || 1);
+        var isBox = /\bbox\b/i.test(opts.packId || "");
 
         function mk(tag, cls, text) {
             var e = document.createElement(tag);
@@ -507,7 +515,8 @@ var PackOpener = {
         box.appendChild(mk("div", "", "You own " + owned));
 
         var row1 = mk("div", "poRow");
-        var ripBtn = mk("button", "poBtn2", "Rip one pack");
+        var ripBtn = mk("button", "poBtn2", isBox ? "Rip one box" : "Rip one pack");
+        self.decorate(ripBtn);
         row1.appendChild(ripBtn);
         box.appendChild(row1);
 
@@ -518,13 +527,16 @@ var PackOpener = {
         qty.max = owned;
         qty.value = Math.min(owned, 5);
         var maxBtn = mk("button", "poBtn2 alt", "Max");
-        var batchBtn = mk("button", "poBtn2", "Open to summary");
+        self.decorate(maxBtn);
+        var batchBtn = mk("button", "poBtn2", isBox ? "Open Multiple Boxes" : "Open to summary");
+        self.decorate(batchBtn);
         row2.appendChild(qty);
         row2.appendChild(maxBtn);
         row2.appendChild(batchBtn);
         box.appendChild(row2);
 
         var cancel = mk("button", "poBtn2 alt", "Cancel");
+        self.decorate(cancel);
         box.appendChild(cancel);
 
         ["click", "mousedown", "mouseup", "contextmenu"].forEach(function (ev) {
@@ -546,6 +558,10 @@ var PackOpener = {
             opts.openOne(function (xml) {
                 opts.refresh();
                 self.show(xml, function () { }, opts.packId);
+                if (isBox) {
+                    var s = self.flashStatus(self.describeTally(self.tallyPacks(xml, {})));
+                    self.hideStatus(s);
+                }
             }, function () {
                 alert("You have no pack of this type in your collection.");
                 opts.refresh();
@@ -555,7 +571,7 @@ var PackOpener = {
         batchBtn.addEventListener("click", function () {
             var n = Math.max(1, Math.min(owned, parseInt(qty.value) || 1));
             close();
-            self.runBatch(opts, n);
+            if (isBox) self.runBoxBatch(opts, n); else self.runBatch(opts, n);
         });
 
         document.body.appendChild(picker);
@@ -589,6 +605,68 @@ var PackOpener = {
             }, finish);
         }
         step();
+    },
+    
+    runBoxBatch: function (opts, total) {
+        var self = this;
+        var done = 0;
+        var tally = {};
+        var status = self.flashStatus("Opening box 1 of " + total + "...");
+
+        function finish() {
+            opts.refresh();
+            self.flashStatus(self.describeTally(tally), status);
+            self.hideStatus(status);
+        }
+
+        function step() {
+            if (done >= total) { finish(); return; }
+            self.flashStatus("Opening box " + (done + 1) + " of " + total + "...", status);
+            opts.openOne(function (xml) {
+                try {
+                    if (xml && xml.documentElement) self.tallyPacks(xml, tally);
+                } catch (e) {
+                    console.error("tallyPacks failed", e, xml);
+                }
+                done++;
+                step();
+            }, finish);
+        }
+        step();
+    },
+
+    tallyPacks: function (xml, tally) {
+        var nodes = xml.documentElement.getElementsByTagName("pack");
+        for (var i = 0; i < nodes.length; i++) {
+            var id = nodes[i].getAttribute("blueprintId");
+            tally[id] = (tally[id] || 0) + (parseInt(nodes[i].getAttribute("count")) || 1);
+        }
+        return tally;
+    },
+
+    describeTally: function (tally) {
+        var parts = [];
+        for (var id in tally) {
+            var n = tally[id];
+            var name = (n > 1 && !/s$/i.test(id)) ? id + "s" : id;
+            parts.push(n + " " + name);
+        }
+        return parts.length ? parts.join(", ") + " added to collection"
+            : "Nothing was added to collection";
+    },
+
+    flashStatus: function (text, existing) {
+        var status = existing || document.createElement("div");
+        status.id = "poStatus";
+        status.textContent = text;
+        if (!status.parentNode) document.body.appendChild(status);
+        return status;
+    },
+
+    hideStatus: function (status, delay) {
+        setTimeout(function () {
+            if (status.parentNode) status.parentNode.removeChild(status);
+        }, delay || 1500);
     },
 
     rarityRank: {
