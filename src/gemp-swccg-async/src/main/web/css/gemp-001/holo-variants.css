@@ -1,0 +1,95 @@
+:root {
+    --holo-glitter: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 9 -7'/></filter><rect width='220' height='220' filter='url(%23g)'/></svg>");
+}
+
+/* V1: glitter over pastel gradients over texture */
+body.holo-rainbow div.foilOverlay {
+    mix-blend-mode: hard-light;
+    background-image:
+        var(--holo-glitter),
+        repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(110deg, #ffb3d1, #ffe9a8 10%, #b3ffd9 20%, #b3d9ff 30%, #d9b3ff 40%, #ffb3d1 50%),
+        radial-gradient(circle at var(--pointer-x) var(--pointer-y), rgba(255,255,255,.7), rgba(255,255,255,0) 40%);
+    background-size: 220px 220px, 100% 100%, 300% 300%, 100% 100%;
+    background-position: calc(var(--pointer-x) * 1.2) calc(var(--pointer-y) * 1.2), 0 0,
+                         var(--pointer-x) var(--pointer-y), 0 0;
+    background-blend-mode: color-dodge, soft-light, normal, normal;
+    filter: contrast(1.15) saturate(1.2);
+}
+
+/* V2: two glitter layers drifting in opposite directions, lightened */
+body.holo-amazing div.foilOverlay {
+    mix-blend-mode: hard-light;
+    background-image:
+        var(--holo-glitter),
+        var(--holo-glitter),
+        repeating-linear-gradient(115deg,
+            rgba(255,120,180,.55), rgba(255,220,120,.55) 12%, rgba(120,255,200,.55) 24%,
+            rgba(120,180,255,.55) 36%, rgba(200,120,255,.55) 48%, rgba(255,120,180,.55) 60%);
+    background-size: 320px 320px, 150px 150px, 250% 250%;
+    background-position: var(--pointer-x) var(--pointer-y),
+                         calc(100% - var(--pointer-x)) calc(100% - var(--pointer-y)),
+                         var(--pointer-x) var(--pointer-y);
+    background-blend-mode: overlay, overlay, normal;
+    filter: brightness(1.1) contrast(1.3) saturate(1.1);
+}
+
+/* V3: reusing the old .jpg foil overlay as another visible layer*/
+body.holo-photo div.foilOverlay {
+    background: none;
+    mix-blend-mode: normal;
+    opacity: 1;
+    filter: none;
+}
+
+body.holo-photo div.foilOverlay::before,
+body.holo-photo div.foilOverlay::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+/* sweeping rainbow (underneath) */
+body.holo-photo div.foilOverlay::before {
+    background:
+        radial-gradient(circle at var(--pointer-x) var(--pointer-y),
+            rgba(255,255,255,.5), rgba(255,255,255,0) 40%),
+        repeating-linear-gradient(115deg,
+            #ff7fa8 0%, #ffd97f 8%, #7fffb8 16%, #7fbfff 24%, #bf7fff 32%, #ff7fa8 40%);
+    background-size: 100% 100%, 350% 350%;
+    background-position: 0 0, var(--pointer-x) var(--pointer-y);
+    mix-blend-mode: overlay;
+    opacity: var(--foil-o);
+    filter: brightness(.65) contrast(2.75) saturate(.65);
+}
+
+/* static photo (on top) */
+body.holo-photo div.foilOverlay::after {
+    background: url("https://res.starwarsccg.org/cards/holo.jpg") center / cover no-repeat;
+    mix-blend-mode: normal;
+    opacity: .2;
+}
+
+/* apply per-card mask; no available PNG means ordinary full-card foil. */
+body.holo-photo div.foilOverlay::before,
+body.holo-photo div.foilOverlay::after {
+    -webkit-mask-image: var(--foil-mask, none);
+    mask-image: var(--foil-mask, none);
+
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+
+    -webkit-mask-position: center;
+    mask-position: center;
+
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+
+    mask-mode: alpha;
+}
+
+/* Back faces never show foil. */
+div.foilOverlay[data-foil-back] {
+    display: none !important;
+}

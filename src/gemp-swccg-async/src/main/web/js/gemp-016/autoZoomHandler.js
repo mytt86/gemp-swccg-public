@@ -188,6 +188,8 @@ class AutoZoom {
 
 		this.cardDisplay.baseDiv[0].style.left = previewImageLeft + "px";
 		this.cardDisplay.baseDiv[0].style.top = previewImageTop + "px";
+		// add foil effect if needed
+		this._applyFoil(card);
 		
 		previewImageTop = (srcImageY + (srcImageHeight / 2)) - (previewImageHeight / 2);;
 	}
@@ -235,6 +237,14 @@ class AutoZoom {
 		}
 	}
 	
+	_applyFoil(card) {
+		const base = this.cardDisplay.baseDiv;
+		base.find(".foilOverlay").remove();
+		if (card && card.foil) {
+			$('<div class="foilOverlay holoSweep"></div>').appendTo(base);
+		}
+	}
+
 	hidePreviewMessage() {
 		this.flipMessageDiv.html("");
 		this.flipMessageDiv[0].style.display = "none";

@@ -229,6 +229,15 @@ class CardInfoDialog {
 		this.hasDetails = false;
 	}
 
+	applyFoil(card) {
+		const base = this.cardDisplay.baseDiv;
+		base.find(".foilOverlay").remove();
+		if (card && card.foil) {
+			if (base.css("position") === "static") base.css("position", "relative");
+			$('<div class="foilOverlay holoSweep"></div>').appendTo(base);
+		}
+	}
+
 	setCard(card) {
 		this.card = card;
 
@@ -237,7 +246,8 @@ class CardInfoDialog {
 		if (card.inverted == true) {
 			this.cardDisplay.setInvert(true);
 		}
-
+		
+		this.applyFoil(card);
 		this.cardDisplay.addInvertClick();
 
 		this.updateCurrentZoom();
