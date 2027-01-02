@@ -1,0 +1,65 @@
+@property --pointer-x { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+@property --pointer-y { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+
+/*have the foil rotate if the card does*/
+.fullcard:has(> img[style*="rotate(180deg)"]) ~ div.foilOverlay {
+    transform: rotate(180deg);
+}
+
+div.foilOverlay {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: hidden; border-radius: inherit;
+    --foil-o: .32;
+    opacity: var(--foil-o);
+    transition: opacity .3s;
+    mix-blend-mode: color-dodge;
+    /*overlay = default ; hard-light gives a strong more saturated look; color-dodge might be a good 
+    option for the thumbnails; screen? ; color?*/
+    background:
+        radial-gradient(circle at var(--pointer-x) var(--pointer-y),
+            rgba(255,255,255,.65) 0%, rgba(255,255,255,0) 40%),
+        repeating-linear-gradient(115deg,
+            #ff7fa8 0%, #ffd97f 8%, #7fffb8 16%, #7fbfff 24%, #bf7fff 32%, #ff7fa8 40%),
+        repeating-linear-gradient(-55deg,
+            rgba(255,255,255,0) 0 7px, rgba(255,255,255,.28) 8px 10px);
+    background-size: 100% 100%, 350% 350%, 100% 100%;
+    background-position: 0 0, var(--pointer-x) var(--pointer-y), 0 0;
+    background-blend-mode: normal, normal, overlay;
+    filter: brightness(.85) contrast(2.75) saturate(.65)
+}
+div.foilOverlay img { display: none; }
+div.foilOverlay.holoActive { --foil-o: .65; }
+div.foilOverlay.holoSweep { --foil-o: .7; animation: holoSweep 1.4s ease-out 1; }
+div.foilOverlay.holoHover {
+    --foil-o: .65;
+    animation: holoSweep 3.2s ease-in-out infinite alternate;
+}
+
+#previewImage div.foilOverlay { --foil-o: .65; }
+#card-image-content div.foilOverlay { --foil-o: .7; }
+
+#previewImage div.foilOverlay.holoSweep {
+    animation: holoSweep 3.2s ease-in-out infinite alternate;
+    /*For a single play instead of a loop, change infinite alternate to 1*/
+}
+#card-image-content div.foilOverlay.holoSweep {
+    animation: holoSweep 3.2s ease-in-out infinite alternate;
+    /*For a single play instead of a loop, change infinite alternate to 1 --- for shift-click pop up*/
+}
+
+#previewImage #auto-zoom-message { position: relative; z-index: 2; }
+
+#previewImage div.foilOverlay,
+#card-image-content div.foilOverlay { border-radius: 34px; }
+
+@keyframes holoSweep {
+    from { --pointer-x: 5%;  --pointer-y: 15%; }
+    to   { --pointer-x: 95%; --pointer-y: 85%; }
+}
+
+/* have thumbnails always looping holo effects // visible cards only for performance */
+.card div.foilOverlay.foilVisible,
+.poCard div.foilOverlay.foilVisible {
+    --foil-o: .65;
+    animation: holoSweep 3.2s ease-in-out infinite alternate;
+}
